@@ -1,0 +1,404 @@
+diff --git a/tests/test11.spec.js b/tests/test11.spec.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/tests/test11.spec.js
+@@ -0,0 +1,100
++const { test, expect } = require('@playwright/test');
++const LoginPage = require('../pages/LoginPage');
++const ProductsPage = require('../pages/ProductsPage');
++const CartPage = require('../pages/CartPage');
++const CheckoutPage = require('../pages/CheckoutPage');
++const OrdersPage = require('../pages/OrdersPage');
++
++test('EndtoEnd test case', async ({ page }) => {
++  const login = new LoginPage(page);
++  const products = new ProductsPage(page);
++  const cart = new CartPage(page);
++  const checkout = new CheckoutPage(page);
++  const orders = new OrdersPage(page);
++
++  await login.goto();
++
++  // login
++  const email = 'pavn@gamil.com';
++  await login.login(email, 'Pavan@9326');
++  await login.takeScreenshot('afterLogin');
++  await expect(page).toHaveTitle("Let's Shop");
++
++  // add product and checkout
++  const productNeeded = 'iphone 13 pro';
++  await products.addProductToCart(productNeeded);
++  await products.takeScreenshot('afterAdd');
++  await products.goToCart();
++  await cart.takeScreenshot('cartPage');
++  await cart.checkout();
++
++  await checkout.fillNameOnCard('shivani');
++  await checkout.selectCountry('In', 'India');
++  await checkout.takeScreenshot('checkoutFilled');
++
++  await expect(page.locator('label[type="text"]')).toHaveText(email);
++  await checkout.placeOrder();
++  await checkout.takeScreenshot('orderPlaced');
++
++  const orderIdRaw = await page.locator('label.ng-star-inserted').first().textContent();
++  const orderid = orderIdRaw?.replace(/\|/g, '').trim();
++
++  await orders.goToOrders();
++  await orders.takeScreenshot('ordersPage');
++  await expect(await orders.isOrderPresent(orderid)).toBeTruthy();
++});
++
+diff --git a/pages/LoginPage.js b/pages/LoginPage.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/pages/LoginPage.js
+@@ -0,0 +1,39
++class LoginPage {
++  /** @param {import('@playwright/test').Page} page */
++  constructor(page) {
++    this.page = page;
++    this.emailInput = '#userEmail';
++    this.passwordInput = '#userPassword';
++    this.loginButton = '#login';
++  }
++
++  async goto() {
++    await this.page.goto('https://rahulshettyacademy.com/client/#/dashboard/dash');
++  }
++
++  async login(email, password) {
++    await this.page.fill(this.emailInput, email);
++    await this.page.fill(this.passwordInput, password);
++    await this.page.click(this.loginButton);
++  }
++
++  async takeScreenshot(step) {
++    const ScreenshotUtil = require('../utils/ScreenshotUtil');
++    await ScreenshotUtil.save(this.page, `LoginPage_${step}`);
++  }
++}
++
++module.exports = LoginPage;
++
+diff --git a/pages/ProductsPage.js b/pages/ProductsPage.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/pages/ProductsPage.js
+@@ -0,0 +1,42
++class ProductsPage {
++  /** @param {import('@playwright/test').Page} page */
++  constructor(page) {
++    this.page = page;
++    this.cardBody = '.card-body';
++  }
++
++  async addProductToCart(productName) {
++    const productCard = this.page.locator(this.cardBody, { hasText: productName });
++    await productCard.waitFor({ state: 'visible' });
++    // handle slight variations in button text
++    await productCard.locator('button:has-text("Add To Cart"), button:has-text(" Add To Cart")').click();
++  }
++
++  async takeScreenshot(step) {
++    const ScreenshotUtil = require('../utils/ScreenshotUtil');
++    await ScreenshotUtil.save(this.page, `ProductsPage_${step}`);
++  }
++
++  async goToCart() {
++    await this.page.locator("button[routerlink*='cart']").click();
++  }
++}
++
++module.exports = ProductsPage;
++
+diff --git a/pages/CartPage.js b/pages/CartPage.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/pages/CartPage.js
+@@ -0,0 +1,32
++class CartPage {
++  /** @param {import('@playwright/test').Page} page */
++  constructor(page) {
++    this.page = page;
++  }
++
++  async checkout() {
++    await this.page.locator('button', { hasText: 'Checkout' }).click();
++  }
++
++  async takeScreenshot(step) {
++    const ScreenshotUtil = require('../utils/ScreenshotUtil');
++    await ScreenshotUtil.save(this.page, `CartPage_${step}`);
++  }
++}
++
++module.exports = CartPage;
++
+diff --git a/pages/CheckoutPage.js b/pages/CheckoutPage.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/pages/CheckoutPage.js
+@@ -0,0 +1,100
++const { expect } = require('@playwright/test');
++
++class CheckoutPage {
++  /** @param {import('@playwright/test').Page} page */
++  constructor(page) {
++    this.page = page;
++    this.nameOnCardSelector = "//div[normalize-space(text())='Name on Card']/following-sibling::input";
++    this.countryInputSelector = "input[placeholder='Select Country']";
++    this.dropdownButtons = 'section.ta-results button';
++    this.placeOrderSelector = "a:has-text('Place Order')";
++    this.emailLabelSelector = "label[type='text']";
++    this.successMessage = 'h1.hero-primary';
++  }
++
++  async fillNameOnCard(name) {
++    await this.page.locator(this.nameOnCardSelector).first().fill(name);
++  }
++
++  async selectCountry(partial, countryName) {
++    const countryInput = this.page.locator(this.countryInputSelector);
++    await countryInput.pressSequentially(partial);
++    await this.page.waitForSelector('section.ta-results button', { timeout: 5000 });
++    const dropdown = this.page.locator(this.dropdownButtons);
++    await dropdown.filter({ hasText: countryName }).first().click();
++  }
++
++  async verifyEmail(expectedEmail) {
++    await this.page.locator(this.emailLabelSelector).waitFor();
++    await expect(this.page.locator(this.emailLabelSelector)).toHaveText(expectedEmail);
++  }
++
++  async placeOrder() {
++    await this.page.locator(this.placeOrderSelector).click();
++    await expect(this.page.locator(this.successMessage)).toHaveText(/Thankyou for the order/i);
++  }
++
++  async takeScreenshot(step) {
++    const ScreenshotUtil = require('../utils/ScreenshotUtil');
++    await ScreenshotUtil.save(this.page, `CheckoutPage_${step}`);
++  }
++}
++
++module.exports = CheckoutPage;
++
+diff --git a/pages/OrdersPage.js b/pages/OrdersPage.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/pages/OrdersPage.js
+@@ -0,0 +1,62
++class OrdersPage {
++  /** @param {import('@playwright/test').Page} page */
++  constructor(page) {
++    this.page = page;
++    this.orderHistoryLink = "label[routerlink='/dashboard/myorders']";
++  }
++
++  async goToOrders() {
++    await this.page.locator(this.orderHistoryLink).click();
++  }
++
++  async isOrderPresent(orderId) {
++    const row = this.page.locator('tr').filter({ hasText: orderId });
++    return await row.count() > 0;
++  }
++
++  async takeScreenshot(step) {
++    const ScreenshotUtil = require('../utils/ScreenshotUtil');
++    await ScreenshotUtil.save(this.page, `OrdersPage_${step}`);
++  }
++}
++
++module.exports = OrdersPage;
++
+diff --git a/utils/ScreenshotUtil.js b/utils/ScreenshotUtil.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/utils/ScreenshotUtil.js
+@@ -0,0 +1,40
++const fs = require('fs');
++const path = require('path');
++
++async function save(page, name) {
++  const repoRoot = path.join(__dirname, '..');
++  const dir = path.join(repoRoot, 'screenshots');
++  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
++  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
++  const filename = `${name}_${timestamp}.png`;
++  const filepath = path.join(dir, filename);
++  await page.screenshot({ path: filepath, fullPage: true });
++  return filepath;
++}
++
++module.exports = { save };
++
+diff --git a/package.json b/package.json
+index e69de29..b2a1d9c 100644
+--- a/package.json
++++ b/package.json
+@@ -1,13 +1,22 @@
+ {
+   "name": "playwright",
+   "version": "1.0.0",
+   "description": "",
+   "main": "index.js",
+-  "scripts": {},
++  "scripts": {
++    "test": "npx playwright test",
++    "send-report": "node sendReport.js",
++    "test-and-send-report": "npx playwright test && node sendReport.js"
++  },
+   "keywords": [],
+   "author": "",
+   "license": "ISC",
+   "type": "commonjs",
+-  "devDependencies": {
+-    "@playwright/test": "^1.59.1",
+-    "@types/node": "^25.6.0"
+-  }
++  "devDependencies": {
++    "@playwright/test": "^1.59.1",
++    "@types.node": "^25.6.0",
++    "nodemailer": "^6.9.3"
++  }
+ }
++
+diff --git a/sendReport.js b/sendReport.js
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/sendReport.js
+@@ -0,0 +1,200
++const fs = require('fs');
++const path = require('path');
++const nodemailer = require('nodemailer');
++
++// Configuration via environment variables:
++// SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, FROM_EMAIL (optional), TO_EMAIL (optional)
++
++const SMTP_HOST = process.env.SMTP_HOST;
++const SMTP_PORT = process.env.SMTP_PORT || 465;
++const SMTP_USER = process.env.SMTP_USER;
++const SMTP_PASS = process.env.SMTP_PASS;
++const FROM_EMAIL = process.env.FROM_EMAIL || SMTP_USER;
++const TO_EMAIL = process.env.TO_EMAIL || 'pawanmudgade@gmail.com';
++
++if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
++  console.error('Missing SMTP configuration. Set SMTP_HOST, SMTP_USER and SMTP_PASS environment variables.');
++  process.exit(1);
++}
++
++async function collectAttachments() {
++  const attachments = [];
++  const reportDir = path.join(__dirname, 'playwright-report');
++  const screenshotsDir = path.join(__dirname, 'screenshots');
++
++  // Attach index.html if present
++  const indexHtml = path.join(reportDir, 'index.html');
++  if (fs.existsSync(indexHtml)) {
++    attachments.push({ filename: 'playwright-report-index.html', path: indexHtml });
++  }
++
++  // Attach any files in playwright-report root
++  if (fs.existsSync(reportDir)) {
++    const files = fs.readdirSync(reportDir).filter(f => f !== 'index.html');
++    for (const f of files) {
++      const p = path.join(reportDir, f);
++      if (fs.statSync(p).isFile()) attachments.push({ filename: `playwright-report-${f}`, path: p });
++    }
++  }
++
++  // Attach screenshots
++  if (fs.existsSync(screenshotsDir)) {
++    const shots = fs.readdirSync(screenshotsDir).filter(f => /\.png$/.test(f));
++    for (const s of shots) {
++      attachments.push({ filename: s, path: path.join(screenshotsDir, s) });
++    }
++  }
++
++  return attachments;
++}
++
++async function send() {
++  const transporter = nodemailer.createTransport({
++    host: SMTP_HOST,
++    port: Number(SMTP_PORT),
++    secure: Number(SMTP_PORT) === 465,
++    auth: {
++      user: SMTP_USER,
++      pass: SMTP_PASS,
++    },
++  });
++
++  const attachments = await collectAttachments();
++
++  const info = await transporter.sendMail({
++    from: FROM_EMAIL,
++    to: TO_EMAIL,
++    subject: `Playwright Test Report - ${new Date().toISOString()}`,
++    text: 'Attached Playwright report and screenshots from the latest test run.',
++    attachments,
++  });
++
++  console.log('Message sent: %s', info.messageId);
++}
++
++send().catch(err => {
++  console.error('Failed to send report:', err);
++  process.exit(1);
++});
++
+diff --git a/.github/workflows/playwright-report.yml b/.github/workflows/playwright-report.yml
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/.github/workflows/playwright-report.yml
+@@ -0,0 +1,40
++name: Playwright Tests and Email Report
++
++on:
++  push:
++    branches: [ main, master ]
++  pull_request:
++    branches: [ main, master ]
++
++jobs:
++  test-and-report:
++    runs-on: ubuntu-latest
++    steps:
++      - name: Checkout repository
++        uses: actions/checkout@v4
++
++      - name: Setup Node.js
++        uses: actions/setup-node@v4
++        with:
++          node-version: '18'
++
++      - name: Install dependencies
++        run: npm ci
++
++      - name: Install Playwright browsers
++        run: npx playwright install --with-deps
++
++      - name: Run Playwright tests
++        run: npm run test
++
++      - name: Send report email
++        env:
++          SMTP_HOST: ${{ secrets.SMTP_HOST }}
++          SMTP_PORT: ${{ secrets.SMTP_PORT }}
++          SMTP_USER: ${{ secrets.SMTP_USER }}
++          SMTP_PASS: ${{ secrets.SMTP_PASS }}
++          FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
++          TO_EMAIL: ${{ secrets.TO_EMAIL }}
++        run: node sendReport.js
++
